@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Odoo Upload Converter — SteelSource</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#16212e; --panel2:#1d2b3a; --line:#2a3b4d;
+    --text:#e7eef5; --muted:#94a7ba; --accent:#2f81f7; --accent2:#1f6feb;
+    --ok:#2ea043; --okbg:#123020; --warn:#d29922; --warnbg:#2b2410;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.5}
+  .wrap{max-width:940px;margin:0 auto;padding:32px 20px 80px}
+  header h1{font-size:24px;margin:0 0 4px}
+  header p{color:var(--muted);margin:0 0 24px;font-size:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:18px}
+  label{display:block;font-weight:600;font-size:13px;margin-bottom:8px;color:var(--text)}
+  select,button{font:inherit}
+  select{width:100%;padding:11px 12px;background:var(--panel2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;appearance:none;cursor:pointer}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px}
+  .drop{margin-top:16px;border:2px dashed var(--line);border-radius:10px;padding:34px 18px;text-align:center;
+    background:var(--panel2);cursor:pointer;transition:.15s}
+  .drop.drag{border-color:var(--accent);background:#182a3d}
+  .drop strong{color:var(--accent)}
+  .drop small{display:block;color:var(--muted);margin-top:6px;font-size:12px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  button.primary{background:var(--accent2);color:#fff;border:none;padding:11px 20px;border-radius:8px;
+    cursor:pointer;font-weight:600}
+  button.primary:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);padding:11px 16px;
+    border-radius:8px;cursor:pointer}
+  .file-name{color:var(--muted);font-size:13px}
+  .status{margin-top:14px;font-size:13px;padding:10px 12px;border-radius:8px;display:none}
+  .status.ok{display:block;background:var(--okbg);border:1px solid #1a4d2e;color:#7ee2a0}
+  .status.warn{display:block;background:var(--warnbg);border:1px solid #5a4a12;color:#f0cd75}
+  .status.err{display:block;background:#2b1414;border:1px solid #5a1e1e;color:#f0a0a0}
+  table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;display:none}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;max-width:180px}
+  th{background:var(--panel2);color:var(--muted);position:sticky;top:0}
+  tr.flag td{background:#2b2410}
+  .tablewrap{max-height:360px;overflow:auto;border-radius:8px;margin-top:8px}
+  .legend{font-size:12px;color:var(--muted);margin-top:8px}
+  .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;background:#2b2410;
+    border:1px solid #5a4a12;vertical-align:middle;margin-right:5px}
+  footer{color:var(--muted);font-size:12px;margin-top:26px;text-align:center}
+  code{background:var(--panel2);padding:1px 6px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Odoo Upload Converter</h1>
+    <p>Convert a PO or an inventory reconciliation file into the Odoo inventory upload template — right in your browser. Nothing is uploaded to any server.</p>
+  </header>
+
+  <div class="card">
+    <label for="mode">Conversion type</label>
+    <select id="mode">
+      <option value="recon">Inventory Reconciliation → Odoo template</option>
+      <option value="po">Purchase Order (PO) → Odoo template</option>
+    </select>
+    <p class="hint" id="modeHint"></p>
+
+    <div class="drop" id="drop">
+      <strong>Click to choose a file</strong> or drag &amp; drop
+      <small>.xlsx / .xls — the source PO or reconciliation workbook</small>
+      <input type="file" id="file" accept=".xlsx,.xls" style="display:none">
+    </div>
+
+    <div class="row">
+      <button class="primary" id="convert" disabled>Convert &amp; Download</button>
+      <span class="file-name" id="fileName">No file selected</span>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="tablewrap"><table id="preview"></table></div>
+    <div class="legend" id="legend" style="display:none"><span class="swatch"></span> highlighted rows need a category confirmed (no exact match in the master list)</div>
+  </div>
+
+  <footer>
+    Categories validated against the embedded master list · Cost = PO Cost ÷ 100 · defaults: Goods / order / lb / can buy+sell.<br>
+    To host: put this <code>index.html</code> in a GitHub repo and enable Pages (Settings → Pages → deploy from branch).
+  </footer>
+</div>
+
+<script>
+/* ---------------- master category list ---------------- */
+const MASTER = ["ALL","1/2\" x 60 HR Plate","1/4\" x 60 HR Master Coil","1/4\" x 60 HR Plate","12GA x 13.9375 HDG  (SEC)","12GA x 13.9375 HR RO","12GA x 15.9375 HDG  (SEC)","12GA x 16.9375 HDG  (SEC)","14GA HDG Master (<39.99\")","14GA x 15.9375 HDG   (SEC)","14GA x 15.9375 HDG  (SEC)","14GA x 17.9375 HDG  (SEC)","14GA x 17.9375 HR RO","14GA x 7.7 HDG","14GA x 8.75 HDG","14GA x 9.9375 HR RO","14GA x 9.9375 HR RO  (SEC)","16GA x 13.9375 HR RO","16GA x 8.9375 HR RO","16GA x 8.9375 HR RO  (PRIME)","16GA x 9.9375 HR RO","16GA x 9.9375 HR RO  (SEC)","16GA HDG Master (60\" - 69.99\")","18GA HDG Master (40\" - 49.99\")","18GA HDG Master (60\" - 69.99\")","18GA RBW HDG Master (40\" - 49.99\")","18GA x 4 HDG","18GA x 4.00 HDG","18GA x 4.5 HDG","18GA x 4.50 HDG","18GA x 5.25 HDG","18GA x 8.525 HDG","20GA x 48 HDG Master","20GA HDG Master (70\"+)","20GA x 6.00 HDG","20GA x 7.25 HDG","22GA HDG Master  (50\" - 59.99\")","22GA x 4 HDG","22GA x 46.5 RD BARE HDG Broken","22GA x 48 HDG Master","22GA x 6.55 HDG","24GA x 39.5 PPGI","24GA x 48 PPGL (SEC)","24GA x 8.156 PPGI","26 X 41-9/16 GVLM (SEC)","26GA x 10 PPGL","26GA x 10.75 GVLM (SEC)","26GA x 11 GVLM (SEC)","26GA x 12.63 GVLM (SEC)","26GA x 15.5 PPGL","26GA x 4.75 PPGL","26GA x 41-9/16\" GVLM (SEC)","26GA x 41-9/16\" PPGL (SEC)","26GA x 43 BARE GVLM (SEC)","26GA x 43 GVLM (SEC)","26GA x 43 PPGL (SEC)","26GA x 48 GVLM (SEC)","26GA x 5.875 PPGL","26GA x 6 Drip Edge","26GA x 7.18 ACR HDG","26GA x 9.24 GVLM","28GA x 48 GVLM (SEC)","29GA x 3.25 GVLM","29GA x 41 ACR GVLM (SEC)","29GA x 41 GVLM (SEC)","29GA x 41 PPGL (SEC)","29GA x 43 GVLM (SEC)","29GA x 48 ACR (SEC)","29GA x 9.56 ACR GVLM","3/16\" x 60 HR Plate","5/8\" x 60 HR Plate","Roll Valley / 26GA x 16 ACR GVLM","Roll Valley / 26GA x 16\" ACR GVLM","Tin Plate RBW","20GA x 48\" RBW","22GA x 48\" PPGL (SEC)","26GA x 43\" PPGL (SEC)","29GA x 41\" PPGL (SEC)","29GA x 41\" RBW","24GA x 37.5\" PPGI","24GA x 44.5\" PPGL (SEC)","22GA x 48\" RBW","26GA x 43\" RBW","28GA x 41\" PPGL (SEC)","26GA x 42\" PPGL (SEC)","26GA x 41\" PPGL (SEC)","20GA x 48\" PPGL (SEC)","22GA x 48 RBW","24GA x 48\" PPGL (SEC)","18GA PPGL Master Coil","18GA PPGI Master Coil","20GA x 48 PPGI (SEC)","22GA x 48 PPGL (SEC)","26GA x 48 RBW","29GA x 41\" PPGI (SEC)","29GA x 41 PPGI (SEC)","29GA x 48 RBW","29GA x 41 RBW","29GA x 43\" PPGL (SEC)","26GA x 41-9/16\" RBW","29GA x 41\" Poly PPGL","26GA x 41-9/16\" Poly PPGL","26GA x 43\" Poly PPGL","29GA x 41\" Poly GVLM","29GA x 41\" GVLM (SEC)","28GA x 41\" PPGL(SEC)","26GA x 43\" PPGL(SEC)","26GA x 41-9/16 PPGL(SEC)","26GA x 43\" GVLM (SEC)","22GA x 48\" RD HDG Master Coil","20GA x 48\" RD HDG Master Coil"];
+const MMAP = {};
+MASTER.forEach(m => { MMAP[m.replace(/\s+/g,' ').trim().toLowerCase()] = m; });
+function matchMaster(cat){ if(!cat) return null; return MMAP[String(cat).replace(/\s+/g,' ').trim().toLowerCase()] || null; }
+
+const TEMPLATE_HEADERS = ["Name","Mill Coil #","Skid #","Product category","internal reference","Can be purchase","Can be Sold","product type","invoicing policy","Unit of Measure","Product Tags (Separate the values with commas and no spaces)","Cost","Sales Price","Ga.","Thick.","Width","Grade","Ctg Wt.","Wt.","Len.","Surface","Comments","Type","Units","Shape"];
+
+/* ---------------- shared helpers ---------------- */
+const norm = v => (v===null||v===undefined) ? '' : (typeof v==='number' && Number.isInteger(v) ? String(v) : String(v).trim());
+const num  = v => { if(typeof v==='number') return v; const f=parseFloat(String(v).replace(/[^0-9.\-]/g,'')); return isNaN(f)?null:f; };
+
+function gauge(t){ t=num(t); if(t===null) return [null,true];
+  if(t<=0.0122) return [30,false]; if(t<=0.0170) return [29,false]; if(t<=0.0205) return [26,false];
+  if(t<=0.0250) return [24,false]; if(t<=0.0325) return [22,false]; if(t<=0.0400) return [20,false];
+  return [null,true]; }
+function wtoken(w){ w=num(w); if(w===null) return null;
+  if(w>=40.4&&w<=41.3) return '41'; if(w>=41.35&&w<=41.9) return '41-9/16';
+  if(w>=42.5&&w<=43.9) return '43'; if(w>=44.0&&w<=45.2) return '44.5';
+  if(w>=47.4&&w<=49.0) return '48'; return String(Math.round(w*1000)/1000); }
+
+/* PO categorization */
+function categorizePO(thick,width,ctg,surface,minor){
+  let [g,gf]=gauge(thick); let w=wtoken(width);
+  const C=String(ctg||'').toUpperCase(), S=String(surface||'').toUpperCase(), M=String(minor||'').toUpperCase();
+  const galvalume = C.startsWith('AZ')||C.startsWith('CTGL');
+  const galv = (C.startsWith('G')&&!galvalume);
+  const acrylic = S.includes('ACRYLIC')||M.includes('ACRYLUME')||M.includes('ACRYZINC');
+  const bare = S.includes('NCT')||S.includes('NO_CHEM')||S.includes('NO CHEM')||S==='BARE';
+  const painted = !acrylic&&!bare&&S!=='NONE'&&S!=='';
+  let flag = gf || !g || !w; let cat=null;
+  if(g&&w){
+    if(acrylic){ cat=`${g}GA x ${w} ACR GVLM (SEC)`; flag=flag||!matchMaster(cat); }
+    else if(painted&&galvalume){ cat=`${g}GA x ${w} PPGL (SEC)`; flag=flag||!matchMaster(cat); }
+    else if(painted&&galv){ cat=`${g}GA x ${w} PPGI (SEC)`; flag=flag||!matchMaster(cat); }
+    else if(bare&&galvalume){ cat=`${g}GA x ${w} GVLM (SEC)`; flag=flag||!matchMaster(cat); }
+    else if(bare&&galv){ cat=`${g}GA x ${w} HDG Master`; flag=true; }
+    else { cat=`${g}GA x ${w} GVLM (SEC)`; flag=true; }
+  }
+  const canon = cat? (matchMaster(cat)||cat) : null;
+  return [g,canon,flag];
+}
+/* Recon derive (for PENDING/blank) */
+function deriveRecon(g,width,family,substrate){
+  const w=wtoken(width); const F=String(family||'').toUpperCase(), S=String(substrate||'').toUpperCase();
+  if(!g||!w) return null;
+  if(F.includes('ACRYLIC')) return `${g}GA x ${w} ACR GVLM (SEC)`;
+  if(F.includes('PAINT'))   return `${g}GA x ${w} PPGL (SEC)`;
+  if(F.includes('BARE')&&S.includes('HDG')) return `${g}GA x ${w} HDG Master`;
+  if(F.includes('BARE'))    return `${g}GA x ${w} GVLM (SEC)`;
+  if(S.includes('HR'))      return `${g}GA x ${w} HR RO`;
+  return `${g}GA x ${w} GVLM (SEC)`;
+}
+
+/* ---------------- header matching ---------------- */
+const nh = s => String(s||'').replace(/\s+/g,' ').trim().toLowerCase();
+function findCol(headers, cands){
+  const H = headers.map(nh);
+  for(const c of cands){ const i=H.indexOf(nh(c)); if(i>=0) return i; }
+  // partial contains
+  for(const c of cands){ const t=nh(c); const i=H.findIndex(h=>h&&h.includes(t)); if(i>=0) return i; }
+  return -1;
+}
+
+/* ---------------- RECON conversion ---------------- */
+function convertRecon(rowsAll){
+  // find header row: contains 'Orig Mill'
+  let hr=-1;
+  for(let i=0;i<Math.min(rowsAll.length,15);i++){
+    const H=rowsAll[i].map(nh);
+    if(H.some(h=>h.includes('orig mill'))){ hr=i; break; }
+  }
+  if(hr<0) throw new Error("Couldn't find the reconciliation header row (looking for 'Orig Mill #').");
+  const H=rowsAll[hr];
+  const col={
+    name:findCol(H,['Name']), mill:findCol(H,['Orig Mill  #','Orig Mill #','Orig Mill']),
+    tag:findCol(H,['Tag #','Tag']), po:findCol(H,['PO']), cat:findCol(H,['Product Category']),
+    ga:findCol(H,['Gauge']), dec:findCol(H,['Decimal']), wid:findCol(H,['Width']),
+    grade:findCol(H,['Grade']), ctg:findCol(H,['Ctg Wt']), surf:findCol(H,['Surface or Color','Surface']),
+    lbs:findCol(H,['Quantity Lbs']), len:findCol(H,['Quantity Length ft']), cost:findCol(H,['PO Cost $','PO Cost']),
+    fam:findCol(H,['Family (Bare/Ptd)','Family']), sub:findCol(H,['Substrate']), units:findCol(H,['Units']),
+    rem:findCol(H,['Remark / Dispostion','Remark','Disposition'])
+  };
+  const get=(r,k)=> col[k]>=0 ? r[col[k]] : undefined;
+  const out=[]; let flags=0;
+  for(let i=hr+1;i<rowsAll.length;i++){
+    const r=rowsAll[i]; if(!r) continue;
+    const mill=norm(get(r,'mill')); if(!mill) continue;
+    const nm = (col.name>=0 && norm(get(r,'name'))) ? norm(get(r,'name')) : mill;
+    let catstr=norm(get(r,'cat')); const g=get(r,'ga'); let flag=false, canon=null;
+    const up=catstr.toUpperCase();
+    if(catstr && !['PENDING','NONE','MASTER','MASTER COIL',''].includes(up)){
+      canon = matchMaster(catstr); if(!canon){ flag=true; canon=catstr; }
+    } else {
+      const d=deriveRecon(num(g),get(r,'wid'),get(r,'fam'),get(r,'sub'));
+      canon = d? (matchMaster(d)||d) : null; if(!canon){ flag=true; }
+    }
+    const catcell = canon ? ('All / '+canon) : '';
+    let cost=num(get(r,'cost')); cost = (cost!==null)? Math.round(cost/100*10000)/10000 : null;
+    out.push([nm,mill,null,catcell,get(r,'po'),true,true,'Goods','order','lb',norm(get(r,'tag'))||null,cost,0,
+      num(g),num(get(r,'dec')),num(get(r,'wid')),get(r,'grade'),get(r,'ctg'),num(get(r,'lbs')),num(get(r,'len')),
+      get(r,'surf'),get(r,'rem'),null,get(r,'units'),null]);
+    if(flag) flags++;
+    out[out.length-1]._flag=flag;
+  }
+  return {rows:out, flags};
+}
+
+/* ---------------- PO conversion ---------------- */
+function findPONumber(rowsAll){
+  for(const r of rowsAll){ if(!r) continue;
+    for(let c=0;c<r.length;c++){ const v=String(r[c]||'').toLowerCase();
+      if(v.includes('po number')||v.includes('purchase order #')||v.includes('purchase order#')){
+        for(let k=r.length-1;k>c;k--){ const n=num(r[k]); if(n!==null && n>1000) return n; }
+      } } }
+  return null;
+}
+function convertPO(rowsAll){
+  const poNum=findPONumber(rowsAll);
+  // locate coil header row
+  let hr=-1, type=null;
+  for(let i=0;i<rowsAll.length;i++){ const H=(rowsAll[i]||[]).map(nh);
+    if(H.includes('coil nbr')){ hr=i; type='A'; break; }
+    if(H.includes('material id')){ hr=i; type='C'; break; }
+    if(H.some(h=>h.replace(/#/,'').trim()==='mill coil')||H.includes('mill coil#')){ hr=i; type='B'; break; }
+  }
+  if(hr<0) throw new Error("Couldn't detect the PO coil table (no 'Coil Nbr' / 'Material ID' / 'Mill Coil#' header).");
+  const out=[]; let flags=0;
+  const push=(coil,thick,width,grade,ctg,surface,defects,length,weight,cwt,minor)=>{
+    const [g,cat,flag]=categorizePO(thick,width,ctg,surface,minor);
+    let cost=num(cwt); cost=(cost!==null)?Math.round(cost/100*10000)/10000:null;
+    const catcell = cat? ('All / '+cat) : 'REVIEW - no match';
+    out.push([coil,coil,null,catcell,poNum,true,true,'Goods','order','lb',null,cost,0,
+      g,num(thick),num(width),grade,ctg,num(weight),num(length),surface,defects,null,null,null]);
+    out[out.length-1]._flag = flag || !cat;
+    if(out[out.length-1]._flag) flags++;
+  };
+  for(let i=hr+1;i<rowsAll.length;i++){
+    const r=rowsAll[i]; if(!r) continue; const c0=norm(r[0]);
+    if(type==='A'){ // Coil Nbr, THICK, WIDTH, GRADE, CTG, SURFACE, DEFECTS, Length, Weight, $CWT
+      if(!c0 || typeof num(r[1])!=='number' || num(r[1])===null) continue;
+      push(c0,r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9],null);
+    } else if(type==='C'){ // Material ID, THICK, WIDTH, GRADE, CTG, SURFACE, DEFECT, Minor, Length, Weight, FOB CWT
+      if(!/^M/i.test(c0)) continue;
+      let thick=r[1];
+      if(num(thick)!==null && num(thick)>1){ // shifted met-testing row (no thickness)
+        push(c0,null,r[1],r[2],r[3],r[4],r[5],null,r[9],r[10],r[4]);
+      } else {
+        push(c0,r[1],r[2],r[3],r[4],r[5],r[6],r[8],r[9],r[10],r[7]);
+      }
+    } else { // type B Precoat: Mill Coil#, Thick, Width, Grade, Substrate, Color, Defects, Unit, Weight, Price/cwt
+      if(!c0 || num(r[1])===null) continue;
+      // color acts as surface; substrate as ctg
+      push(c0,r[1],r[2],r[3],r[4],r[5],r[6],null,r[8],r[9],null);
+    }
+  }
+  return {rows:out, flags, poNum, type};
+}
+
+/* ---------------- build & download workbook ---------------- */
+function buildWorkbook(dataRows){
+  const aoa=[TEMPLATE_HEADERS, ...dataRows.map(r=>r.slice(0,25))];
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:16},{wch:16},{wch:8},{wch:32},{wch:10},{wch:9},{wch:9},{wch:8},{wch:9},{wch:6},{wch:22},{wch:8},{wch:9},{wch:6},{wch:9},{wch:9},{wch:10},{wch:10},{wch:10},{wch:9},{wch:22},{wch:34},{wch:8},{wch:7},{wch:8}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+  const cats=[["product category"], ...MASTER.map(m=>[m])];
+  const wc=XLSX.utils.aoa_to_sheet(cats); wc['!cols']=[{wch:40}];
+  XLSX.utils.book_append_sheet(wb, wc, "Product Categories 2.0");
+  return wb;
+}
+
+/* ---------------- UI wiring ---------------- */
+const HINTS={ recon:"Reads the reconciliation sheet by column name (Orig Mill #, Product Category, Gauge, etc.). Keeps every row; uses the Name column if present and carries Tag # into Product Tags.",
+  po:"Auto-detects SDI Sinton, Precoat, or Pelican Bay PO layouts. Derives gauge from thickness, category from specs, and Cost = $CWT ÷ 100." };
+const modeSel=document.getElementById('mode'), modeHint=document.getElementById('modeHint');
+const drop=document.getElementById('drop'), fileInput=document.getElementById('file');
+const convertBtn=document.getElementById('convert'), fileNameEl=document.getElementById('fileName');
+const statusEl=document.getElementById('status'), preview=document.getElementById('preview'), legend=document.getElementById('legend');
+let currentFile=null;
+function setHint(){ modeHint.textContent=HINTS[modeSel.value]; }
+setHint(); modeSel.onchange=setHint;
+function setStatus(msg,cls){ statusEl.className='status '+cls; statusEl.textContent=msg; }
+drop.onclick=()=>fileInput.click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag');};
+drop.ondragleave=()=>drop.classList.remove('drag');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag'); if(e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);};
+fileInput.onchange=e=>{ if(e.target.files[0]) selectFile(e.target.files[0]); };
+function selectFile(f){ currentFile=f; fileNameEl.textContent=f.name; convertBtn.disabled=false;
+  statusEl.className='status'; preview.style.display='none'; legend.style.display='none'; preview.innerHTML=''; }
+
+convertBtn.onclick=async ()=>{
+  if(!currentFile) return;
+  try{
+    setStatus('Reading '+currentFile.name+' …','ok');
+    const buf=await currentFile.arrayBuffer();
+    const wb=XLSX.read(buf,{cellDates:true});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rowsAll=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+    let res;
+    if(modeSel.value==='recon') res=convertRecon(rowsAll);
+    else res=convertPO(rowsAll);
+    if(!res.rows.length) throw new Error("No coil rows were found to convert.");
+    const outWb=buildWorkbook(res.rows);
+    const base=currentFile.name.replace(/\.(xlsx|xls)$/i,'');
+    XLSX.writeFile(outWb, 'Odoo Upload - '+base+'.xlsx');
+    const msg=`Converted ${res.rows.length} rows`+(res.poNum?` (PO ${res.poNum})`:'')+`. `+
+      (res.flags? `${res.flags} need category review.` : `All categories matched.`);
+    setStatus(msg + ' File downloaded.', res.flags?'warn':'ok');
+    renderPreview(res.rows);
+  }catch(err){ setStatus('Error: '+err.message,'err'); }
+};
+
+function renderPreview(rows){
+  const show=['Name','Mill Coil #','Product category','internal reference','Product Tags','Cost','Ga.','Width','Grade','Ctg Wt.','Surface'];
+  const idx=[0,1,3,4,10,11,13,15,16,17,20];
+  let html='<thead><tr>'+show.map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>';
+  rows.slice(0,200).forEach(r=>{
+    html+='<tr'+(r._flag?' class="flag"':'')+'>'+idx.map(i=>`<td>${r[i]??''}</td>`).join('')+'</tr>';
+  });
+  html+='</tbody>';
+  preview.innerHTML=html; preview.style.display='table';
+  legend.style.display = rows.some(r=>r._flag)?'block':'none';
+  if(rows.length>200){ const d=document.createElement('div'); d.className='legend';
+    d.textContent=`Showing first 200 of ${rows.length} rows (full set is in the downloaded file).`; legend.parentNode.appendChild(d); }
+}
+</script>
+</body>
+</html>
