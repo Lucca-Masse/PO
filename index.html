@@ -150,12 +150,11 @@ function loadXLSX(){
   return _xlsxPromise;
 }
 
-/* ---------------- master category list ---------------- */
-const MASTER = ["ALL","1/2\" x 60 HR Plate","1/4\" x 60 HR Master Coil","1/4\" x 60 HR Plate","12GA x 13.9375 HDG  (SEC)","12GA x 13.9375 HR RO","12GA x 15.9375 HDG  (SEC)","12GA x 16.9375 HDG  (SEC)","14GA HDG Master (<39.99\")","14GA x 15.9375 HDG   (SEC)","14GA x 15.9375 HDG  (SEC)","14GA x 17.9375 HDG  (SEC)","14GA x 17.9375 HR RO","14GA x 7.7 HDG","14GA x 8.75 HDG","14GA x 9.9375 HR RO","14GA x 9.9375 HR RO  (SEC)","16GA x 13.9375 HR RO","16GA x 8.9375 HR RO","16GA x 8.9375 HR RO  (PRIME)","16GA x 9.9375 HR RO","16GA x 9.9375 HR RO  (SEC)","16GA HDG Master (60\" - 69.99\")","18GA HDG Master (40\" - 49.99\")","18GA HDG Master (60\" - 69.99\")","18GA RBW HDG Master (40\" - 49.99\")","18GA x 4 HDG","18GA x 4.00 HDG","18GA x 4.5 HDG","18GA x 4.50 HDG","18GA x 5.25 HDG","18GA x 8.525 HDG","20GA x 48 HDG Master","20GA HDG Master (70\"+)","20GA x 6.00 HDG","20GA x 7.25 HDG","22GA HDG Master  (50\" - 59.99\")","22GA x 4 HDG","22GA x 46.5 RD BARE HDG Broken","22GA x 48 HDG Master","22GA x 6.55 HDG","24GA x 39.5 PPGI","24GA x 48 PPGL (SEC)","24GA x 8.156 PPGI","26 X 41-9/16 GVLM (SEC)","26GA x 10 PPGL","26GA x 10.75 GVLM (SEC)","26GA x 11 GVLM (SEC)","26GA x 12.63 GVLM (SEC)","26GA x 15.5 PPGL","26GA x 4.75 PPGL","26GA x 41-9/16\" GVLM (SEC)","26GA x 41-9/16\" PPGL (SEC)","26GA x 43 BARE GVLM (SEC)","26GA x 43 GVLM (SEC)","26GA x 43 PPGL (SEC)","26GA x 48 GVLM (SEC)","26GA x 5.875 PPGL","26GA x 6 Drip Edge","26GA x 7.18 ACR HDG","26GA x 9.24 GVLM","28GA x 48 GVLM (SEC)","29GA x 3.25 GVLM","29GA x 41 ACR GVLM (SEC)","29GA x 41 GVLM (SEC)","29GA x 41 PPGL (SEC)","29GA x 43 GVLM (SEC)","29GA x 48 ACR (SEC)","29GA x 9.56 ACR GVLM","3/16\" x 60 HR Plate","5/8\" x 60 HR Plate","Roll Valley / 26GA x 16 ACR GVLM","Roll Valley / 26GA x 16\" ACR GVLM","Tin Plate RBW","20GA x 48\" RBW","22GA x 48\" PPGL (SEC)","26GA x 43\" PPGL (SEC)","29GA x 41\" PPGL (SEC)","29GA x 41\" RBW","24GA x 37.5\" PPGI","24GA x 44.5\" PPGL (SEC)","22GA x 48\" RBW","26GA x 43\" RBW","28GA x 41\" PPGL (SEC)","26GA x 42\" PPGL (SEC)","26GA x 41\" PPGL (SEC)","20GA x 48\" PPGL (SEC)","22GA x 48 RBW","24GA x 48\" PPGL (SEC)","18GA PPGL Master Coil","18GA PPGI Master Coil","20GA x 48 PPGI (SEC)","22GA x 48 PPGL (SEC)","26GA x 48 RBW","29GA x 41\" PPGI (SEC)","29GA x 41 PPGI (SEC)","29GA x 48 RBW","29GA x 41 RBW","29GA x 43\" PPGL (SEC)","26GA x 41-9/16\" RBW","29GA x 41\" Poly PPGL","26GA x 41-9/16\" Poly PPGL","26GA x 43\" Poly PPGL","29GA x 41\" Poly GVLM","29GA x 41\" GVLM (SEC)","28GA x 41\" PPGL(SEC)","26GA x 43\" PPGL(SEC)","26GA x 41-9/16 PPGL(SEC)","26GA x 43\" GVLM (SEC)","22GA x 48\" RD HDG Master Coil","20GA x 48\" RD HDG Master Coil"];
-const MMAP = {};
-MASTER.forEach(m => { MMAP[m.replace(/\s+/g,' ').trim().toLowerCase()] = m; });
-function matchMaster(cat){ if(!cat) return null; return MMAP[String(cat).replace(/\s+/g,' ').trim().toLowerCase()] || null; }
-
+/* ---------------- master category list (updated 7.22.2026) ---------------- */
+const MASTER = ["All", "All / 1/2\" x 60 HR Plate", "All / 1/4\" x 60 HR Master Coil", "All / 1/4\" x 60 HR Plate", "All / 12GA x 13.9375 HDG (SEC)", "All / 12GA x 13.9375 HR RO", "All / 12GA x 15.9375 HDG (SEC)", "All / 12GA x 16.9375 HDG (SEC)", "All / 14GA HDG Master (<39.99\")", "All / 14GA x 10.9375 HR RO", "All / 14GA x 15.9375 HDG (SEC)", "All / 14GA x 15.9375 HDG (SEC)", "All / 14GA x 17.9375 HDG (SEC)", "All / 14GA x 17.9375 HR RO", "All / 14GA x 7.7 HDG", "All / 14GA x 8.75 HDG", "All / 14GA x 9.9375 HR RO", "All / 14GA x 9.9375 HR RO (SEC)", "All / 16GA HDG Master (40\" - 49.99\")", "All / 16GA HDG Master (50\" - 69.99\")", "All / 16GA x 11.9375 HR RO", "All / 16GA x 13.9375 HR RO", "All / 16GA x 13.9375 HR RO (SEC)", "All / 16GA x 5.9375 HR RO", "All / 16GA x 8.9375 HR RO", "All / 16GA x 8.9375 HR RO (PRIME)", "All / 16GA x 9.9375 HR RO", "All / 16GA x 9.9375 HR RO (SEC)", "All / 18GA HDG Master (40\" - 49.99\")", "All / 18GA HDG Master (50\" - 69.99\")", "All / 18GA PPGI Master Coil", "All / 18GA PPGL Master Coil", "All / 18GA RBW HDG Master (40\" - 49.99\")", "All / 18GA x 4 HDG", "All / 18GA x 4.00 HDG", "All / 18GA x 4.5 HDG", "All / 18GA x 4.50 HDG", "All / 18GA x 5.25 HDG", "All / 18GA x 5.25 HDG Painted", "All / 18GA x 8.525 HDG", "All / 20GA HDG Master (70\"+)", "All / 20GA x 48 HDG Master", "All / 20GA x 48 PPGI (SEC)", "All / 20GA x 48 PPGL (SEC)", "All / 20GA x 48 RBW", "All / 20GA x 48 RD HDG Master Coil", "All / 20GA x 48 RD SDI Gray / White HDG", "All / 20GA x 6.00 HDG", "All / 20GA x 7.25 HDG", "All / 22GA HDG Master (50\" - 59.99\")", "All / 22GA x 4 HDG", "All / 22GA x 46.5 RD BARE HDG Broken", "All / 22GA x 48 HDG Master", "All / 22GA x 48 PPGL (SEC)", "All / 22GA x 48 RBW", "All / 22GA x 48 RBW", "All / 22GA x 48 RD HDG Master Coil", "All / 22GA x 48 RD SDI Gray / White HDG", "All / 22GA x 6 HDG", "All / 22GA x 6.55 HDG", "All / 24GA x 37.5 PPGI", "All / 24GA x 39.5 PPGI", "All / 24GA x 44.5 PPGL (SEC)", "All / 24GA x 44.5 RBW", "All / 24GA x 48 ACR GVLM (SEC)", "All / 24GA x 48 PPGL (SEC)", "All / 24GA x 48 PPGL (SEC)", "All / 24GA x 8.156 PPGI", "All / 26 X 41-9/16 GVLM (SEC)", "All / 26GA x 10 PPGL", "All / 26GA x 10.75 GVLM (SEC)", "All / 26GA x 11 GVLM (SEC)", "All / 26GA x 12.63 GVLM (SEC)", "All / 26GA x 15.5 PPGL", "All / 26GA x 4.75 PPGL", "All / 26GA x 41 PPGL (SEC)", "All / 26GA x 41-9/16 GVLM (SEC)", "All / 26GA x 41-9/16 PPGI (SEC)", "All / 26GA x 41-9/16 PPGL (SEC)", "All / 26GA x 41-9/16 Poly PPGL", "All / 26GA x 41-9/16 RBW", "All / 26GA x 42 PPGL (SEC)", "All / 26GA x 43 ACR GVLM (SEC)", "All / 26GA x 43 GVLM (SEC)", "All / 26GA x 43 PPGL (SEC)", "All / 26GA x 43 Poly PPGL", "All / 26GA x 43 RBW", "All / 26GA x 48 GVLM (SEC)", "All / 26GA x 48 RBW", "All / 26GA x 5.875 PPGL", "All / 26GA x 6 PPGL", "All / 26GA x 6 PPGL (SEC)", "All / 26GA x 7.18 ACR HDG", "All / 26GA x 9.24 GVLM", "All / 28GA x 41 PPGL (SEC)", "All / 28GA x 48 GVLM (SEC)", "All / 29GA x 3.25 GVLM", "All / 29GA x 41 ACR GVLM (SEC)", "All / 29GA x 41 GVLM (SEC)", "All / 29GA x 41 PPGI (SEC)", "All / 29GA x 41 PPGL (SEC)", "All / 29GA x 41 Poly PPGL", "All / 29GA x 41 RBW", "All / 29GA x 43 GVLM (SEC)", "All / 29GA x 43 PPGL (SEC)", "All / 29GA x 48 ACR (SEC)", "All / 29GA x 48 GVLM (SEC)", "All / 29GA x 48 RBW", "All / 29GA x 9.56 ACR GVLM", "All / 3/16\" x 60 HR Plate", "All / 30GA x 40 GVLM (SEC)", "All / 30GA x 48 PPGI (SEC)", "All / 5/8\" x 60 HR Plate", "All / ALL", "All / CAL 26 ZINTRO (43.11\" - 46.99\")", "All / CAL 29 GALVANIZADO (47\" - 48.99\")", "All / CAL 30 GALVANIZADO (47\" - 48.99\")", "All / Roll Valley / 26GA x 16 ACR GVLM", "All / TFS CTD", "All / TRANS COIL", "All / Tin Plate RBW"];
+const MMAP={};
+MASTER.forEach(function(full){ var leaf=String(full).replace(/^All \/\s*/i,'').replace(/\s+/g,' ').trim(); if(leaf) MMAP[leaf.toLowerCase()]=leaf; });
+function matchMaster(cat){ if(!cat) return null; var leaf=String(cat).replace(/^All \/\s*/i,'').replace(/\s+/g,' ').trim().toLowerCase(); return MMAP[leaf]||null; }
 const TEMPLATE_HEADERS = ["Name","Mill Coil #","Skid #","Product category","internal reference","Can be purchase","Can be Sold","product type","invoicing policy","Unit of Measure","Product Tags (Separate the values with commas and no spaces)","Cost","Sales Price","Ga.","Thick.","Width","Grade","Ctg Wt.","Wt.","Len.","Surface","Comments","Type","Units","Shape"];
 
 /* ---------------- shared helpers ---------------- */
@@ -215,6 +214,28 @@ function detectMode(rowsAll){
     if(H.some(h=>h.includes('orig mill'))&&H.some(h=>h.includes('product category'))) return 'recon';
   }
   return 'po';
+}
+
+/* ---------------- pick the right sheet + mode across a multi-sheet workbook ---------------- */
+function sheetRows(wb,name){ return XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:null}); }
+function looksRecon(rows){
+  for(let i=0;i<Math.min(rows.length,25);i++){ const H=(rows[i]||[]).map(nh);
+    if(H.some(h=>h.includes('orig mill'))&&H.some(h=>h.includes('product category'))) return true; }
+  return false;
+}
+function looksPO(rows){
+  for(let i=0;i<rows.length;i++){ const H=(rows[i]||[]).map(nh);
+    const hasCoil=H.some(h=>COIL_HEADERS.includes(h)||(h&&h.includes('coil')&&h.includes('#')));
+    const hasSpec=H.some(h=>h&&(h.includes('thick')||h==='width'));
+    if(hasCoil&&hasSpec) return true; }
+  return false;
+}
+function chooseSheet(wb, forced){
+  const names=wb.SheetNames;
+  if(forced!=='po'){ for(const n of names){ const rows=sheetRows(wb,n); if(looksRecon(rows)) return {rows,mode:'recon',sheet:n}; } }
+  if(forced!=='recon'){ for(const n of names){ const rows=sheetRows(wb,n); if(looksPO(rows)) return {rows,mode:'po',sheet:n}; } }
+  const rows=sheetRows(wb,names[0]);
+  return {rows, mode: forced==='recon'?'recon':(forced==='po'?'po':detectMode(rows)), sheet:names[0]};
 }
 
 /* ---------------- RECON conversion ---------------- */
@@ -362,10 +383,9 @@ convertBtn.onclick=async ()=>{
     setStatus('Reading '+currentFile.name+' …','ok');
     const buf=await currentFile.arrayBuffer();
     const wb=XLSX.read(buf,{cellDates:true});
-    const ws=wb.Sheets[wb.SheetNames[0]];
-    const rowsAll=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
-    let mode=modeSel.value; let detected='';
-    if(mode==='auto'){ mode=detectMode(rowsAll); detected=` (detected: ${mode==='po'?'PO':'Reconciliation'})`; }
+    const picked=chooseSheet(wb, modeSel.value);
+    const rowsAll=picked.rows, mode=picked.mode;
+    const detected = modeSel.value==='auto' ? ` (detected: ${mode==='po'?'PO':'Reconciliation'})` : '';
     const res = mode==='recon' ? convertRecon(rowsAll) : convertPO(rowsAll);
     if(!res.rows.length) throw new Error("No coil rows were found to convert.");
     const outWb=buildWorkbook(res.rows);
