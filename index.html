@@ -166,26 +166,34 @@ function gauge(t){ t=num(t); if(t===null) return [null,true];
 function wtoken(w){ w=num(w); if(w===null) return null;
   if(w>=40.4&&w<=41.3) return '41'; if(w>=41.35&&w<=41.9) return '41-9/16';
   if(w>=42.5&&w<=43.9) return '43'; if(w>=44.0&&w<=45.2) return '44.5';
-  if(w>=47.4&&w<=49.0) return '48'; return String(Math.round(w*1000)/1000); }
+  if(w>=47.4&&w<=49.0) return '48'; return String(Math.round(w*10000)/10000); }
 
-function categorizePO(thick,width,ctg,blob,minor){
-  let [g]=gauge(thick), gf=gauge(thick)[1]; let w=wtoken(width);
+function categorizePO(thick,width,ctg,blob,minor,gaGiven){
+  const useGiven = (gaGiven!==null && gaGiven!==undefined && !isNaN(gaGiven));
+  let g = useGiven ? gaGiven : gauge(thick)[0];
+  let gf = useGiven ? false : gauge(thick)[1];
+  let w=wtoken(width);
   const C=String(ctg||'').toUpperCase(), B=String(blob||'').toUpperCase(), M=String(minor||'').toUpperCase();
-  const galvalume = C.startsWith('AZ')||C.startsWith('CTGL');
-  const galv = (C&&!galvalume)&&(C.startsWith('G')||C.includes('60/60')||C.startsWith('60'));
+  const galvalume = C.startsWith('AZ');
+  const galv = C.startsWith('G')||C.startsWith('CTGL')||C.includes('60/60')||C.startsWith('60');
   const acrylic = B.includes('ACRYLIC')||B.includes('ACR')||M.includes('ACRYLUME')||M.includes('ACRYZINC')||M.includes('ACR');
+  const redox = B.includes('RED OX')||C.includes('HR');
   const bare = ['NCT','NO CHEM','CHEM TREAT','CHEMTRT','CHEM','CT OIL','OIL','BARE'].some(k=>B.includes(k))||M.includes('GVM');
-  const painted = !acrylic&&!bare&&['WHITE','RED','BLACK','SLATE','ALMOND','BROWN','GRAY','GREY','BLUE','TAN','GREEN','WXL','POLAR','COPPER','CHARCOAL'].some(k=>B.includes(k));
-  let flag = gf || !g || !w; let cat=null;
+  const painted = !acrylic&&!bare&&B.trim()!=='';
+  // build candidate categories in priority order; pick the first that exists in the master list
+  let cands=[];
   if(g&&w){
-    if(acrylic){ cat=`${g}GA x ${w} ACR GVLM (SEC)`; flag=flag||!matchMaster(cat); }
-    else if(painted&&galvalume){ cat=`${g}GA x ${w} PPGL (SEC)`; flag=flag||!matchMaster(cat); }
-    else if(painted&&galv){ cat=`${g}GA x ${w} PPGI (SEC)`; flag=flag||!matchMaster(cat); }
-    else if(bare&&galv){ cat=`${g}GA x ${w} HDG Master`; flag=true; }
-    else if(galvalume){ cat=`${g}GA x ${w} GVLM (SEC)`; flag=flag||!matchMaster(cat); }
-    else { cat=`${g}GA x ${w} GVLM (SEC)`; flag=true; }
+    if(redox) cands.push(`${g}GA x ${w} HR RO`,`${g}GA x ${w} HR RO  (SEC)`);
+    if(acrylic) cands.push(`${g}GA x ${w} ACR GVLM (SEC)`,`${g}GA x ${w} ACR (SEC)`,`${g}GA x ${w} ACR HDG`);
+    else if(painted) cands.push(`${g}GA x ${w} PPGL (SEC)`,`${g}GA x ${w} HDG Painted`,`${g}GA x ${w} PPGI (SEC)`,`${g}GA x ${w} Poly PPGL`);
+    else if(bare) cands.push(`${g}GA x ${w} GVLM (SEC)`,`${g}GA x ${w} HDG`,`${g}GA x ${w} HDG Master`,`${g}GA x ${w} BARE GVLM (SEC)`);
+    else cands.push(`${g}GA x ${w} GVLM (SEC)`,`${g}GA x ${w} PPGL (SEC)`);
   }
-  return [g, cat?(matchMaster(cat)||cat):null, flag];
+  let cat=null, matched=false;
+  for(const c of cands){ const m=matchMaster(c); if(m){ cat=m; matched=true; break; } }
+  if(!cat && cands.length) cat=cands[0];
+  const flag = gf || !g || !w || !matched;
+  return [g, cat, flag];
 }
 function deriveRecon(g,width,family,substrate){
   const w=wtoken(width); const F=String(family||'').toUpperCase(), S=String(substrate||'').toUpperCase();
@@ -279,7 +287,7 @@ function convertRecon(rowsAll){
 }
 
 /* ---------------- PO conversion (header-based, all layouts) ---------------- */
-const COIL_HEADERS=['coil #','coil id','material id','coil nbr','mill coil#','mill coil #','orig mill #','coil number','coil nbr.'];
+const COIL_HEADERS=['coil #','coil#','coil id','material id','coil nbr','mill coil#','mill coil #','orig mill #','coil number','coil nbr.'];
 function findPONumber(rowsAll){
   for(const r of rowsAll){ if(!r) continue;
     for(let c=0;c<r.length;c++){ const v=String(r[c]||'').toLowerCase();
@@ -302,11 +310,13 @@ function convertPO(rowsAll){
   const col=(...cs)=>{ for(const c of cs){ const i=H.indexOf(nh(c)); if(i>=0) return i; }
     for(const c of cs){ const t=nh(c); const i=H.findIndex(h=>h&&h.includes(t)); if(i>=0) return i; } return -1; };
   const ci=col(...COIL_HEADERS);
-  const cthk=col('thick.','thickness','thick'), cwid=col('width'), cgr=col('grade'),
-        cctg=col('ctg','substrate'), cdef=col('defect','defects','color'),
-        clen=col('length'), cwt=col('weight'), ccwt=col('fob cwt','$cwt','price $/cwt','cwt'), cmin=col('minor');
-  let csurf=col('surface');
-  if(csurf<0 && cctg>=0 && cdef>=0 && cdef-cctg===2) csurf=cctg+1; // 4406-style blank surface col
+  const cthk=col('thick.','thickness','thick','decimal'), cwid=col('width'), cgr=col('grade'),
+        cctg=col('ctg','substrate'), cdef=col('defect','defects','remark'),
+        clen=col('length'), cwt=col('weight'), ccwt=col('fob cwt','$cwt','price $/cwt','$/cwt','cwt'), cmin=col('minor');
+  const cga=col('tag as ga','ga.','ga','gauge'), cpo=col('mill po','po #','po#','po'),
+        ctag=col('tag #','tag'), cpcs=col('#pcs','pcs','units');
+  let csurf=col('surface','color');
+  if(csurf<0 && cctg>=0) csurf=cctg+1; // color/paint column usually sits right after substrate
   const out=[]; let flags=0;
   for(let i=hr+1;i<rowsAll.length;i++){
     const r=rowsAll[i]; if(!r) continue;
@@ -317,18 +327,23 @@ function convertPO(rowsAll){
     const defect = cdef>=0 ? r[cdef] : null;
     const surf   = csurf>=0 ? r[csurf] : null;
     if(String(defect).trim().toLowerCase()==='met testing' || coil==='M029430' || coil==='M029429') continue; // boilerplate
-    const thick = cthk>=0 ? r[cthk] : null; if(num(thick)===null) continue;
+    const thick = cthk>=0 ? r[cthk] : null;
+    const gaGiven = cga>=0 ? num(r[cga]) : null;
+    if(num(thick)===null && gaGiven===null) continue;   // need gauge or thickness to be a coil row
     const width = cwid>=0 ? r[cwid] : null;
     const ctg   = cctg>=0 ? r[cctg] : null;
     const minor = cmin>=0 ? r[cmin] : null;
     const blob  = (surf!==null&&surf!==undefined&&surf!=='') ? surf : defect;
-    const [g,cat,flag]=categorizePO(thick,width,ctg,blob,minor);
+    const [g,cat,flag]=categorizePO(thick,width,ctg,blob,minor,gaGiven);
     const cwtv=ccwt>=0 ? r[ccwt] : null;
     const cost=num(cwtv)!==null ? Math.round(num(cwtv)/100*10000)/10000 : null;
     const catcell = cat ? ('All / '+cat) : 'REVIEW - no match';
-    const row=[coil,coil,null,catcell,poNum,true,true,'Goods','order','lb',null,cost,0,
+    const poVal = poNum!=null ? poNum : (cpo>=0 ? r[cpo] : null);
+    const tagVal = (ctag>=0 && r[ctag]!=null && String(r[ctag]).trim()!=='') ? String(r[ctag]).trim() : null;
+    const nm = tagVal || coil;   // prefer the unique tag # as Name when present
+    const row=[nm,coil,null,catcell,poVal,true,true,'Goods','order','lb',tagVal,cost,0,
       g,num(thick),num(width),cgr>=0?r[cgr]:null,ctg,cwt>=0?num(r[cwt]):null,clen>=0?num(r[clen]):null,
-      surf,defect,null,null,null];
+      surf,defect,null,(cpcs>=0?r[cpcs]:null),null];
     row._flag = flag||!cat; if(row._flag) flags++;
     out.push(row);
   }
@@ -367,7 +382,7 @@ function buildWorkbook(dataRows){
 const HINTS={
   auto:"Figures out whether the file is a PO or a reconciliation export and converts it. Best default — you don't have to match the dropdown to the file.",
   recon:"Reads the reconciliation sheet by column name (Orig Mill #, Product Category, Gauge, etc.). Keeps every row; uses the Name column if present and carries Tag # into Product Tags.",
-  po:"Handles all PO layouts (SDI Sinton, Precoat, Pelican Bay, The Techs). Skips Met-testing boilerplate and REF# dividers, derives gauge/category from specs, Cost = $CWT ÷ 100." };
+  po:"Handles PO layouts (SDI Sinton, Precoat, Pelican Bay, The Techs) plus flat coil lists & PXG/transfer sheets (COIL#, Mill Coil#, TAG#, Tag As GA, Decimal…). Uses a given GA column, reads the PO from a column when there's no PO label, carries TAG# into tags, and skips Met-testing/REF# rows." };
 const modeSel=document.getElementById('mode'), modeHint=document.getElementById('modeHint');
 const drop=document.getElementById('drop'), fileInput=document.getElementById('file');
 const convertBtn=document.getElementById('convert'), fileNameEl=document.getElementById('fileName');
