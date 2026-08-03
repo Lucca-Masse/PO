@@ -230,7 +230,7 @@ function looksRecon(rows){
 }
 function looksPO(rows){
   for(let i=0;i<rows.length;i++){ const H=(rows[i]||[]).map(nh);
-    const hasCoil=H.some(h=>COIL_HEADERS.includes(h)||(h&&h.includes('coil')&&h.includes('#')));
+    const hasCoil=H.some(h=>COIL_HEADERS.includes(h)||(h&&h.includes('coil')&&(h.includes('#')||h.includes('no')||h.includes('number')||h.includes('id'))));
     const hasSpec=H.some(h=>h&&(h.includes('thick')||h==='width'));
     if(hasCoil&&hasSpec) return true; }
   return false;
@@ -287,7 +287,7 @@ function convertRecon(rowsAll){
 }
 
 /* ---------------- PO conversion (header-based, all layouts) ---------------- */
-const COIL_HEADERS=['coil #','coil#','coil id','material id','coil nbr','mill coil#','mill coil #','orig mill #','coil number','coil nbr.'];
+const COIL_HEADERS=['coil #','coil#','coil no.','coil no','coil id','material id','coil nbr','mill coil#','mill coil #','orig mill #','coil number','coil nbr.'];
 function findPONumber(rowsAll){
   for(const r of rowsAll){ if(!r) continue;
     for(let c=0;c<r.length;c++){ const v=String(r[c]||'').toLowerCase();
@@ -301,7 +301,7 @@ function convertPO(rowsAll){
   let hr=-1;
   for(let i=0;i<rowsAll.length;i++){
     const H=(rowsAll[i]||[]).map(nh);
-    const hasCoil=H.some(h=>COIL_HEADERS.includes(h)||(h&&h.includes('coil')&&h.includes('#')));
+    const hasCoil=H.some(h=>COIL_HEADERS.includes(h)||(h&&h.includes('coil')&&(h.includes('#')||h.includes('no')||h.includes('number')||h.includes('id'))));
     const hasSpec=H.some(h=>h&&(h.includes('thick')||h==='width'));
     if(hasCoil&&hasSpec){ hr=i; break; }
   }
@@ -311,8 +311,8 @@ function convertPO(rowsAll){
     for(const c of cs){ const t=nh(c); const i=H.findIndex(h=>h&&h.includes(t)); if(i>=0) return i; } return -1; };
   const ci=col(...COIL_HEADERS);
   const cthk=col('thick.','thickness','thick','decimal'), cwid=col('width'), cgr=col('grade'),
-        cctg=col('ctg','substrate'), cdef=col('defect','defects','remark'),
-        clen=col('length'), cwt=col('weight'), ccwt=col('fob cwt','$cwt','price $/cwt','$/cwt','cwt'), cmin=col('minor');
+        cctg=col('ctg','substrate','coating weight','coating'), cdef=col('defect','defects','defect code','remark'),
+        clen=col('length'), cwt=col('weight'), ccwt=col('fob cwt','$cwt','price $/cwt','$/cwt','cwt','unit price','price'), cmin=col('minor');
   const cga=col('tag as ga','ga.','ga','gauge'), cpo=col('mill po','po #','po#','po'),
         ctag=col('tag #','tag'), cpcs=col('#pcs','pcs','units');
   let csurf=col('surface','color');
